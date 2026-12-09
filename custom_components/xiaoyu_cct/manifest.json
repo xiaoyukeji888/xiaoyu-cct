@@ -1,0 +1,12 @@
+{
+  "domain": "xiaoyu_cct",
+  "name": "Xiaoyu CCT",
+  "codeowners": ["@xiaoyukeji888"],
+  "config_flow": true,
+  "dependencies": ["matter"],
+  "documentation": "https://github.com/xiaoyukeji888/xiaoyu-cct",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/xiaoyukeji888/xiaoyu-cct/issues",
+  "version": "0.1.2"
+}

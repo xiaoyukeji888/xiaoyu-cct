@@ -1,0 +1,18 @@
+{
+  "config": {
+    "step": {"user": {"title": "添加小鱼 CCT", "data": {"node_id": "色温控制器"}}},
+    "abort": {
+      "no_controllers": "未发现在线的 R1 简配版。确认已更新固件、启用 CCT Cluster，并在 Matter Server 中重新读取设备。",
+      "already_configured": "这台主控已添加，请打开原有的小鱼 CCT 设备调整参数。",
+      "controller_relinked": "已把原有的小鱼 CCT 配置关联到当前节点，请返回原有设备调整参数。"
+    }
+  },
+  "entity": {
+    "number": {
+      "fade_on": {"name": "缓亮时间"},
+      "fade_off": {"name": "缓灭时间"},
+      "fade_level": {"name": "亮度渐变时间"},
+      "fade_cct": {"name": "色温渐变时间"}
+    }
+  }
+}

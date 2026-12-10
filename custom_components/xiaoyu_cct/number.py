@@ -1,4 +1,4 @@
-"""Four fade durations, shown in seconds."""
+"""Controller fade durations, shown in seconds."""
 
 import math
 
@@ -8,7 +8,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONF_FABRIC, CONF_SERIAL, DOMAIN, MAX_MILLISECONDS, PATHS, SETTINGS
+from .const import CONF_FABRIC, CONF_SERIAL, CONTROLLER_MODELS, DOMAIN, MAX_MILLISECONDS
 
 
 class FadeNumber(CoordinatorEntity, NumberEntity):
@@ -23,16 +23,20 @@ class FadeNumber(CoordinatorEntity, NumberEntity):
     _attr_native_step = 0.1
     _attr_has_entity_name = True
 
-    def __init__(self, coordinator, path, key):
+    def __init__(self, coordinator, setting):
         super().__init__(coordinator)
-        self.path = path
+        self.path = setting.path
         serial = coordinator.settings[CONF_SERIAL]
         identity = f"{coordinator.settings[CONF_FABRIC]}:{serial}"
-        self._attr_translation_key = key
-        self._attr_unique_id = f"{identity}:{key}"
+        self._attr_translation_key = setting.key
+        if setting.per_light:
+            self._attr_translation_placeholders = {"light": f"{setting.endpoint:02d}"}
+            self._attr_unique_id = f"{identity}:{setting.endpoint}:{setting.key}"
+        else:
+            self._attr_unique_id = f"{identity}:{setting.key}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, identity)}, name=f"Xiaoyu CCT ({serial})",
-            manufacturer="Xiaoyu", model="C6-R1 Lite",
+            manufacturer="Xiaoyu", model=CONTROLLER_MODELS[coordinator.controller_type],
         )
 
     @property
@@ -50,4 +54,5 @@ class FadeNumber(CoordinatorEntity, NumberEntity):
 
 async def async_setup_entry(hass, entry, async_add_entities):
     """Add configuration entities."""
-    async_add_entities(FadeNumber(entry.runtime_data, path, key) for path, key in zip(PATHS, SETTINGS, strict=True))
+    coordinator = entry.runtime_data
+    async_add_entities(FadeNumber(coordinator, setting) for setting in coordinator.fade_settings)

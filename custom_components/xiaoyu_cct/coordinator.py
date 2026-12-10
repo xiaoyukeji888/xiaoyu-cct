@@ -9,7 +9,18 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from matter_server.common.errors import MatterError
 
-from .const import CONF_FABRIC, CONF_MATTER_ENTRY, CONF_NODE, CONF_SERIAL, PATHS, valid_duration
+from .const import (
+    CONF_CONTROLLER_TYPE,
+    CONF_FABRIC,
+    CONF_MATTER_ENTRY,
+    CONF_NODE,
+    CONF_SERIAL,
+    CONTROLLER_SETTINGS,
+    R1_LITE,
+    RP2040_ETH,
+    RP2040_PRODUCT_NAME,
+    valid_duration,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -26,16 +37,20 @@ def matter_client(hass, entry_id):
 
 
 def node_settings(node):
-    """Identify the CCT endpoint by its schema and factory identity."""
+    """Identify a controller by its factory identity and interviewed attributes."""
     attrs = node.node_data.attributes
     serial = attrs.get("0/40/15")
-    if (attrs.get("0/40/2") != 0x115F or attrs.get("0/40/4") != 0x0802
-            or not isinstance(serial, str) or not serial.strip()):
+    if not isinstance(serial, str) or not serial.strip():
         return None
-    values = {path: attrs.get(path) for path in PATHS}
-    if all(valid_duration(value) for value in values.values()):
-        return serial, values
-    return None
+    if attrs.get("0/40/3") == RP2040_PRODUCT_NAME:
+        controller_type = RP2040_ETH
+    elif attrs.get("0/40/2") == 0x115F and attrs.get("0/40/4") == 0x0802:
+        controller_type = R1_LITE
+    else:
+        return None
+    if not all(valid_duration(attrs.get(setting.path)) for setting in CONTROLLER_SETTINGS[controller_type]):
+        return None
+    return serial, controller_type
 
 
 class CctCoordinator(DataUpdateCoordinator):
@@ -45,6 +60,9 @@ class CctCoordinator(DataUpdateCoordinator):
         super().__init__(hass, _LOGGER, config_entry=entry, name="Xiaoyu CCT",
                          update_interval=timedelta(seconds=30), always_update=False)
         self.settings = entry.data
+        self.controller_type = entry.data.get(CONF_CONTROLLER_TYPE, R1_LITE)
+        self.fade_settings = CONTROLLER_SETTINGS[self.controller_type]
+        self.paths = tuple(setting.path for setting in self.fade_settings)
         self.write_lock = asyncio.Lock()
 
     def _target(self):
@@ -55,16 +73,15 @@ class CctCoordinator(DataUpdateCoordinator):
             node = client.get_node(self.settings[CONF_NODE])
         except (MatterError, KeyError) as err:
             raise UpdateFailed("The configured CCT controller is unavailable") from err
-        settings = node_settings(node)
-        if not node.available or settings is None or settings[0] != self.settings[CONF_SERIAL]:
+        if not node.available or node_settings(node) != (self.settings[CONF_SERIAL], self.controller_type):
             raise UpdateFailed("The selected CCT controller is offline or its identity changed")
         return client, node.node_id
 
     async def _read_settings(self, client, node_id):
-        values = await client.read_attribute(node_id, list(PATHS))
-        if not isinstance(values, dict) or not all(valid_duration(values.get(path)) for path in PATHS):
+        values = await client.read_attribute(node_id, list(self.paths))
+        if not isinstance(values, dict) or not all(valid_duration(values.get(path)) for path in self.paths):
             raise UpdateFailed("The controller returned incomplete CCT settings")
-        return {path: values[path] for path in PATHS}
+        return {path: values[path] for path in self.paths}
 
     async def _async_update_data(self):
         # The Matter subscription cache can lag behind a confirmed read/write.
@@ -79,7 +96,9 @@ class CctCoordinator(DataUpdateCoordinator):
 
     async def async_write(self, path, value):
         """Serialize writes and confirm the returned value without optimistic updates."""
-        if path not in PATHS or not valid_duration(value):
+        if path not in self.paths:
+            raise HomeAssistantError("This controller does not expose the selected fade setting")
+        if not valid_duration(value):
             raise HomeAssistantError("The fade time must be between 0 and 5 seconds")
         async with self.write_lock:
             try:

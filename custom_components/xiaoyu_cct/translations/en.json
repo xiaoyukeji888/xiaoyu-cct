@@ -2,7 +2,7 @@
   "config": {
     "step": {"user": {"title": "Add Xiaoyu CCT", "data": {"node_id": "CCT controller"}}},
     "abort": {
-      "no_controllers": "No online R1 Lite controller found. Update its firmware, enable the CCT cluster and interview the node in Matter Server.",
+      "no_controllers": "No supported controller is online. Update the R1 Lite or RP2040 Matter ETH firmware, enable the CCT cluster in Matter Server, and interview the node.",
       "already_configured": "This controller is already configured. Open its existing Xiaoyu CCT device to change settings.",
       "controller_relinked": "The existing Xiaoyu CCT entry is now linked to the current Matter node."
     }
@@ -12,7 +12,9 @@
       "fade_on": {"name": "Fade-in time"},
       "fade_off": {"name": "Fade-out time"},
       "fade_level": {"name": "Brightness transition time"},
-      "fade_cct": {"name": "Color temperature transition time"}
+      "fade_cct": {"name": "Color temperature transition time"},
+      "light_fade_level": {"name": "Light {light} brightness transition time"},
+      "light_fade_cct": {"name": "Light {light} color temperature transition time"}
     }
   }
 }
